@@ -42,7 +42,7 @@ const generateHandler = createToolHandler({
 const editHandler = createToolHandler({
   inputSchema: z.object({
     prompt: z.string().trim().min(1).max(10000).meta({ title: 'Edit prompt', isToolParam: true } satisfies InputSchemaMetaType),
-    imageUrl: z.string().url().startsWith('https://').meta({ title: 'Reference image URL' } satisfies InputSchemaMetaType),
+    imageUrl: z.string().url().startsWith('https://').meta({ format: 'uri' }).meta({ title: 'Reference image URL' } satisfies InputSchemaMetaType),
     model: z.string().trim().min(1).max(256).default('doubao-seedream-5-0-lite-260128').meta({ title: 'Model' } satisfies InputSchemaMetaType),
     size: z.string().trim().min(1).max(256).default('2K').meta({ title: 'Size' } satisfies InputSchemaMetaType),
     watermark: z.boolean().default(false).meta({ title: 'Watermark' } satisfies InputSchemaMetaType),
@@ -95,13 +95,13 @@ const batchHandler = createToolHandler({
 export default defineToolSet({
   manifest: {
     pluginId: 'acedataSeedream',
-    version: '0.2.3',
+    version: '0.2.4',
     name: { en: 'Ace Data Cloud Seedream', 'zh-CN': 'Ace Data Cloud Seedream 图像' },
     description: {
       en: 'Generate image with Seedream through Ace Data Cloud and retrieve the same task.',
       'zh-CN': '通过 Ace Data Cloud Seedream 图像生成并查询同一任务。'
     },
-    versionDescription: { en: 'Use product artwork for the plugin icon', 'zh-CN': '使用产品专属图标' },
+    versionDescription: { en: 'Update bundled Zod to 4.6.6', 'zh-CN': '升级包内 Zod 至 4.6.6' },
     author: 'Ace Data Cloud',
     repoUrl: 'https://github.com/AceDataCloud/SeedreamFastGPT',
     tutorialUrl: 'https://github.com/AceDataCloud/SeedreamFastGPT#quick-start',
