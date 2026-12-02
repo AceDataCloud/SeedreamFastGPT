@@ -27,42 +27,49 @@ const outputSchema = z.object({
   costCredits: z.number().nullable().meta({ title: 'Reported Credits' } satisfies OutputSchemaMetaType)
 });
 
+const generateInput = z.object({
+  prompt: z.string().trim().min(1).max(10000).meta({ title: 'Prompt', isToolParam: true } satisfies InputSchemaMetaType),
+  model: z.string().trim().min(1).max(256).default('doubao-seedream-5-0-lite-260128').meta({ title: 'Model' } satisfies InputSchemaMetaType),
+  size: z.string().trim().min(1).max(256).default('2K').meta({ title: 'Size' } satisfies InputSchemaMetaType),
+  watermark: z.boolean().default(false).meta({ title: 'Watermark' } satisfies InputSchemaMetaType),
+});
+
 const generateHandler = createToolHandler({
-  inputSchema: z.object({
-    prompt: z.string().trim().min(1).max(10000).meta({ title: 'Prompt', isToolParam: true } satisfies InputSchemaMetaType),
-    model: z.string().trim().min(1).max(256).default('doubao-seedream-5-0-lite-260128').meta({ title: 'Model' } satisfies InputSchemaMetaType),
-    size: z.string().trim().min(1).max(256).default('2K').meta({ title: 'Size' } satisfies InputSchemaMetaType),
-    watermark: z.boolean().default(false).meta({ title: 'Watermark' } satisfies InputSchemaMetaType),
-  }),
+  inputSchema: generateInput,
   outputSchema,
   secretSchema,
-  handler: async (input, ctx) => submitGeneration(input, ctx.secrets?.apiKey ?? '')
+  // FastGPT may invoke handlers without applying the declared schema defaults.
+  handler: async (input, ctx) => submitGeneration(generateInput.parse(input), ctx.secrets?.apiKey ?? '')
+});
+
+const editInput = z.object({
+  prompt: z.string().trim().min(1).max(10000).meta({ title: 'Edit prompt', isToolParam: true } satisfies InputSchemaMetaType),
+  imageUrl: z.string().url().startsWith('https://').meta({ format: 'uri' }).meta({ title: 'Reference image URL' } satisfies InputSchemaMetaType),
+  model: z.string().trim().min(1).max(256).default('doubao-seedream-5-0-lite-260128').meta({ title: 'Model' } satisfies InputSchemaMetaType),
+  size: z.string().trim().min(1).max(256).default('2K').meta({ title: 'Size' } satisfies InputSchemaMetaType),
+  watermark: z.boolean().default(false).meta({ title: 'Watermark' } satisfies InputSchemaMetaType),
 });
 
 const editHandler = createToolHandler({
-  inputSchema: z.object({
-    prompt: z.string().trim().min(1).max(10000).meta({ title: 'Edit prompt', isToolParam: true } satisfies InputSchemaMetaType),
-    imageUrl: z.string().url().startsWith('https://').meta({ format: 'uri' }).meta({ title: 'Reference image URL' } satisfies InputSchemaMetaType),
-    model: z.string().trim().min(1).max(256).default('doubao-seedream-5-0-lite-260128').meta({ title: 'Model' } satisfies InputSchemaMetaType),
-    size: z.string().trim().min(1).max(256).default('2K').meta({ title: 'Size' } satisfies InputSchemaMetaType),
-    watermark: z.boolean().default(false).meta({ title: 'Watermark' } satisfies InputSchemaMetaType),
-  }),
+  inputSchema: editInput,
   outputSchema,
   secretSchema,
-  handler: async (input, ctx) => submitEdit(input, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => submitEdit(editInput.parse(input), ctx.secrets?.apiKey ?? '')
+});
+
+const retrieveInput = z.object({
+  taskId: z.string().trim().min(1).meta({
+    title: 'Task ID',
+    description: 'Bind to Generate → Task ID. Querying this ID does not generate again.',
+    isToolParam: true
+  } satisfies InputSchemaMetaType)
 });
 
 const retrieveHandler = createToolHandler({
-  inputSchema: z.object({
-    taskId: z.string().trim().min(1).meta({
-      title: 'Task ID',
-      description: 'Bind to Generate → Task ID. Querying this ID does not generate again.',
-      isToolParam: true
-    } satisfies InputSchemaMetaType)
-  }),
+  inputSchema: retrieveInput,
   outputSchema,
   secretSchema,
-  handler: async (input, ctx) => retrieveTask(input.taskId, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => retrieveTask(retrieveInput.parse(input).taskId, ctx.secrets?.apiKey ?? '')
 });
 
 const batchOutputSchema = z.object({
@@ -80,28 +87,30 @@ const batchOutputSchema = z.object({
   })).meta({ title: 'Tasks' } satisfies OutputSchemaMetaType)
 });
 
+const batchInput = z.object({
+  taskIds: z.array(z.string().trim().min(1)).min(1).max(20).meta({
+    title: 'Task IDs',
+    description: 'Existing task IDs only. Batch retrieval never submits a new generation.'
+  } satisfies InputSchemaMetaType)
+});
+
 const batchHandler = createToolHandler({
-  inputSchema: z.object({
-    taskIds: z.array(z.string().trim().min(1)).min(1).max(20).meta({
-      title: 'Task IDs',
-      description: 'Existing task IDs only. Batch retrieval never submits a new generation.'
-    } satisfies InputSchemaMetaType)
-  }),
+  inputSchema: batchInput,
   outputSchema: batchOutputSchema,
   secretSchema,
-  handler: async (input, ctx) => retrieveTasks(input.taskIds, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => retrieveTasks(batchInput.parse(input).taskIds, ctx.secrets?.apiKey ?? '')
 });
 
 export default defineToolSet({
   manifest: {
     pluginId: 'acedataSeedream',
-    version: '0.2.4',
+    version: '0.2.5',
     name: { en: 'Ace Data Cloud Seedream', 'zh-CN': 'Ace Data Cloud Seedream 图像' },
     description: {
       en: 'Generate image with Seedream through Ace Data Cloud and retrieve the same task.',
       'zh-CN': '通过 Ace Data Cloud Seedream 图像生成并查询同一任务。'
     },
-    versionDescription: { en: 'Update bundled Zod to 4.6.6', 'zh-CN': '升级包内 Zod 至 4.6.6' },
+    versionDescription: { en: 'Honor image defaults in the FastGPT host', 'zh-CN': '兼容 FastGPT 宿主的图像默认值' },
     author: 'Ace Data Cloud',
     repoUrl: 'https://github.com/AceDataCloud/SeedreamFastGPT',
     tutorialUrl: 'https://github.com/AceDataCloud/SeedreamFastGPT#quick-start',
