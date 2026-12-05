@@ -2,7 +2,7 @@
 
 # Ace Data Cloud Seedream for FastGPT
 
-Generate image and retrieve the result in a FastGPT workflow. [简体中文](README_zh_CN.md) · [Current pricing](https://platform.acedata.cloud/models?utm_source=github&utm_medium=referral&utm_campaign=evergreen&utm_content=seedreamfastgpt_readme_pricing)
+Generate image and retrieve the result in a FastGPT workflow. [简体中文](../README_zh_CN.md) · [Current pricing](https://platform.acedata.cloud/models?utm_source=github&utm_medium=referral&utm_campaign=evergreen&utm_content=seedreamfastgpt_readme_pricing)
 
 Seedream 5.0 Pro forbids the `stream` field, including `false`. Generation and editing omit it and keep asynchronous submission plus task retrieval. Lite and 4.x already default to non-streaming responses; model IDs, size defaults and existing tool IDs remain unchanged.
 
@@ -47,6 +47,14 @@ For edits, **Edit image** accepts one authorized HTTPS reference image URL. It r
 For several existing tasks, **Retrieve tasks** accepts 1–20 Task IDs and queries them in one read-only call. Check each item’s status; a batch is complete only when all items succeed. This does not submit new generation.
 
 A batch stays pending if a requested task is missing or a returned task ID cannot be matched. Verify the existing IDs; do not submit generation again.
+
+### Decompose an image
+
+In 0.2.6 and later, select **Decompose Seedream image** and enter one authorized PNG or JPEG URL. With Seedream 5.5, optionally set a maximum of 2–100 output images including the base, and enable text recognition. Seedream 5.0 Pro (the default) and 5.0 Flash also decompose images.
+
+Map the original task ID to **Retrieve task**. The output includes ordered `layers` with image data, positions and recognized text when available. For previously generated tasks, a valid Base64-only response appears in `base64Images`; completed image URLs remain in `mediaUrls`. Missing images on finished tasks report `missing_image`.
+
+Generate and Edit accept the six publicly listed Seedream model IDs. Both keep the saved-flow defaults of Seedream 5.0 Lite and 2K. [Seedream Images API](https://platform.acedata.cloud/api/v1/apis/86ad30f3-0bc8-4b9b-b019-b9fa5b05672e/?utm_source=github)
 
 ### 4. Copyable no-key example
 

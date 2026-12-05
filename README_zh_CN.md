@@ -40,6 +40,12 @@ Seedream 5.0 Pro 不接受 `stream` 字段，即使值为 `false`。生成与编
 
 如果有请求的任务未返回，或返回的任务 ID 无法对应，批量结果会保持待完成。请核对已有任务 ID，不要重新提交生成。
 
+## 拆分图层
+
+0.2.6 起可选择 **拆分 Seedream 图层**，传一张有权限的 PNG 或 JPEG URL。默认 5.0 Pro，也可选 5.5 或 5.0 Flash。5.5 可识别文字并限制输出总数，范围 2–100，包含底图。
+
+从查询动作读取同一个任务 ID，`layers` 依堆叠顺序返回图片、位置和识别文字。历史 Base64 图片可从 `base64Images` 读取，成品 URL 继续从 `mediaUrls` 读取。已完成却缺图会报告 `missing_image`。生成和编辑接受六个公开型号，默认仍是 5.0 Lite 和 2K。
+
 ## 无密钥示例
 
 [examples/generate.json](examples/generate.json) 不含密钥。把真实密钥写入本地 .secrets.local.json，内容为 {"apiKey":"YOUR_OWN_KEY"}，然后运行：

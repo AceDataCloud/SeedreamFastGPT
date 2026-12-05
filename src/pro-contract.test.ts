@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import plugin from '../index.ts';
-import { submitGeneration, submitEdit } from './client.ts';
+import { seedreamModels, submitGeneration, submitEdit } from './client.ts';
 afterEach(() => vi.unstubAllGlobals());
-for (const model of ['doubao-seedream-5-0-pro-260628', 'doubao-seedream-5-0-lite-260128']) {
+for (const model of Object.values(seedreamModels)) {
   for (const operation of ['generate', 'editImage']) test(`${model} ${operation} preserves async polling without a stream field`, async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ task_id: 'existing-test', status: 'pending' }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);

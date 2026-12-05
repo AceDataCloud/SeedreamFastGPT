@@ -107,3 +107,47 @@ test('batch retrieval sends one read-only query and keeps per-task status', asyn
   expect(result.items.map((item) => item.status)).toEqual(['succeeded', 'pending']);
   expect(result.mediaUrls).toEqual([]);
 });
+
+test('valid URL and Base64 layers preserve compositing and OCR fields', () => {
+  const data = [
+    {
+      z_index:1,b64_json:'aW1hZ2U=',name:'Headline',description:'Text layer',
+      bounding_box:{absolute:[8,12,80,30],normalized:[8,12,80,30]},
+      text_recognition:{text:'Hello'},
+    },
+    {z_index:0,image_url:'https://cdn.example/base.png'},
+    {z_index:2,image_url:'https://cdn.example/failed-preview.png',error:{message:'failure'}},
+  ];
+  const result=normalizeTask({id:'original',finished_at:2,response:{task_id:'original',success:true,data}},{lookup:true});
+  expect(result).toMatchObject({status:'succeeded',mediaUrls:['https://cdn.example/base.png'],base64Images:['aW1hZ2U='],
+    layers:[
+      {zIndex:0,imageUrl:'https://cdn.example/base.png'},
+      {zIndex:1,base64Image:'aW1hZ2U=',name:'Headline',description:'Text layer',
+        boundingBox:{absolute:[8,12,80,30],normalized:[8,12,80,30]},recognizedText:'Hello'},
+    ]});
+  expect(result.layers?.map((layer)=>layer.zIndex)).toEqual([0,1]);
+});
+
+test('finished Base64-only task is usable but empty or unfinished content is not delivered', () => {
+  const row=(data:unknown,finished_at:number|null) => ({id:'original',finished_at,response:{task_id:'original',success:true,data}});
+  expect(normalizeTask(row([{b64_json:'aW1hZ2U='}],2),{lookup:true})).toMatchObject({
+    status:'succeeded',mediaUrls:[],base64Images:['aW1hZ2U='],
+  });
+  expect(normalizeTask(row([{b64_json:''}],2),{lookup:true})).toMatchObject({status:'failed',errorCode:'missing_image'});
+  const pending=normalizeTask(row([{b64_json:'aW1hZ2U='}],null),{lookup:true});
+  expect(pending).toMatchObject({status:'pending',mediaUrls:[]});
+  expect(pending.base64Images).toBeUndefined();
+});
+
+test('lookup rejects foreign IDs and traces, and withholds previews without a finish', async () => {
+  const fetch=vi.fn()
+    .mockResolvedValueOnce(Response.json({id:'different',finished_at:2}))
+    .mockResolvedValueOnce(Response.json({id:'original',trace_id:'a',finished_at:2,response:{trace_id:'b'}}))
+    .mockResolvedValueOnce(Response.json({id:'original',created_at:1,response:{
+      task_id:'original',success:true,data:[{image_url:'https://cdn.example/preview.png'}]
+    }}));
+  vi.stubGlobal('fetch',fetch);
+  await expect(retrieveTask('original','fixture-key')).rejects.toThrow('original task');
+  await expect(retrieveTask('original','fixture-key')).rejects.toThrow('original task trace');
+  expect(await retrieveTask('original','fixture-key')).toMatchObject({status:'pending',mediaUrls:[]});
+});

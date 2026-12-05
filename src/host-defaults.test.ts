@@ -1,13 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import plugin from '../index.ts';
+import { seedreamModels } from './client.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const context = { secrets: { apiKey: 'fixture-key' } } as never;
 const imageUrl = 'https://example.com/authorized.png';
 
-function mockAcceptedTask() {
-  const fetch = vi.fn().mockResolvedValue(Response.json({ task_id: 'fixture-task', status: 'pending' }));
+function mockAcceptedTask(taskId = 'fixture-task') {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ task_id: taskId, status: 'pending' }));
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -62,9 +63,41 @@ test.each([
 });
 
 test('host trims and queries the same existing task', async () => {
-  const fetch = mockAcceptedTask();
+  const fetch = mockAcceptedTask('task-1');
   await plugin.getToolHandler('retrieveTask')!.handler({ taskId: '  task-1  ' } as never, context);
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls[0][0]).toBe('https://api.acedata.cloud/seedream/tasks');
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ action: 'retrieve', id: 'task-1' });
+});
+
+test('decomposition defaults to Pro and accepts 5.5 and Flash controls', async () => {
+  const fetch = mockAcceptedTask();
+  const decompose = plugin.getToolHandler('decomposeImage')!;
+  const imageUrl = 'https://example.com/reference.png';
+  await decompose.handler({imageUrl} as never, context);
+  await decompose.handler({imageUrl,model:seedreamModels.flash,size:'1.5K'} as never, context);
+  await decompose.handler({
+    imageUrl,model:seedreamModels.seedream55,size:'2K',prompt:'Keep text editable',maxImages:100,textRecognition:true,
+  } as never, context);
+  const bodies=fetch.mock.calls.map(([, options])=>JSON.parse(options.body));
+  for (const body of bodies) {
+    expect(body).toMatchObject({image:imageUrl,layer_decomposition:true,async:true,watermark:false,response_format:'url'});
+    expect(body).not.toHaveProperty('stream');
+  }
+  expect(bodies[0]).toMatchObject({model:seedreamModels.pro,size:'auto'});
+  expect(bodies[1]).toMatchObject({model:seedreamModels.flash,size:'1.5K'});
+  expect(bodies[2]).toMatchObject({model:seedreamModels.seedream55,size:'2K',
+    prompt:'Keep text editable',layer_decomposition_options:{max_images:100,text_recognition:true}});
+});
+
+test('rejects 5.5-only or out-of-range layer options before HTTP', async () => {
+  const fetch = mockAcceptedTask();
+  const handler = plugin.getToolHandler('decomposeImage')!.handler;
+  const imageUrl = 'https://example.com/reference.png';
+  await expect(handler({imageUrl,model:seedreamModels.flash,textRecognition:true} as never, context))
+    .rejects.toThrow('require Seedream 5.5');
+  await expect(handler({imageUrl,model:seedreamModels.seedream55,maxImages:101} as never, context))
+    .rejects.toThrow();
+  await expect(handler({imageUrl,model:seedreamModels.lite} as never, context)).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
 });
