@@ -46,6 +46,14 @@ For several existing tasks, **Retrieve tasks** accepts 1–20 Task IDs and queri
 
 A batch stays pending if a requested task is missing or a returned task ID cannot be matched. Verify the existing IDs; do not submit generation again.
 
+### Decompose an image
+
+In 0.2.6 and later, select **Decompose Seedream image** and enter one authorized PNG or JPEG URL. With Seedream 5.5, optionally set a maximum of 2–100 output images including the base, and enable text recognition. Seedream 5.0 Pro (the default) and 5.0 Flash also decompose images.
+
+Map the original task ID to **Retrieve task**. The output includes ordered `layers` with image data, positions and recognized text when available. For previously generated tasks, a valid Base64-only response appears in `base64Images`; completed image URLs remain in `mediaUrls`. Missing images on finished tasks report `missing_image`.
+
+Generate and Edit accept the six publicly listed Seedream model IDs. Both keep the saved-flow defaults of Seedream 5.0 Lite and 2K. [Seedream Images API](https://platform.acedata.cloud/api/v1/apis/86ad30f3-0bc8-4b9b-b019-b9fa5b05672e/)
+
 ### 4. Copyable no-key example
 
 [examples/generate.json](examples/generate.json) contains no credentials. Create a local .secrets.local.json containing {"apiKey":"YOUR_OWN_KEY"}, then:

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, test, vi } from 'vitest';
 import { retrieveTasks } from './client.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,18 +28,13 @@ describe('batch task identity and completeness', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
       items: [completed('first'), completed('other')]
     })));
-    const result = await retrieveTasks(['first', 'second'], 'test-key');
-    expect(result.status).toBe('pending');
-    expect(result.success).toBe(false);
+    await expect(retrieveTasks(['first', 'second'], 'test-key')).rejects.toThrow('requested original tasks');
   });
 
   it('does not invent an ID for an unidentified response item', async () => {
     const { id: _id, ...unidentified } = completed('first');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ items: [unidentified] })));
-    const result = await retrieveTasks(['first'], 'test-key');
-    expect(result.status).toBe('pending');
-    expect(result.success).toBe(false);
-    expect(result.items[0].taskId).toBe('');
+    await expect(retrieveTasks(['first'], 'test-key')).rejects.toThrow('requested original task');
   });
 
   it('accepts complete successful items in a different order', async () => {
@@ -51,4 +46,25 @@ describe('batch task identity and completeness', () => {
     expect(result.success).toBe(true);
     expect(result.items.map(item => item.taskId)).toEqual(['second', 'first']);
   });
+});
+
+test('a completed item without an image does not discard another valid image', async () => {
+  const first = completed('first');
+  const empty = { id: 'empty', finished_at: 2, response: { task_id: 'empty', success: true, data: [] } };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ items: [first, empty] })));
+  const result = await retrieveTasks(['first', 'empty'], 'fixture-key');
+  expect(result).toMatchObject({status: 'failed', success: false, mediaUrls: [],
+    items: [
+      { taskId: 'first', status: 'succeeded', mediaUrls: ['https://example.com/first.png'] },
+      { taskId: 'empty', status: 'failed', errorCode: 'missing_image', mediaUrls: [] },
+    ],
+  });
+});
+
+test('duplicate input or output IDs cannot report batch success', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ items: [completed('first'), completed('first')] }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(retrieveTasks(['first','first'], 'fixture-key')).rejects.toThrow('unique');
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(retrieveTasks(['first'], 'fixture-key')).rejects.toThrow('requested original tasks');
 });
